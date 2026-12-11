@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="config.js"></script>
+<title>Havayolu radarı</title>
+<meta name="claude:search" content="Pegasus (PGSUS) ve THY (THYAO) hisseleri için kısa vadeli yükseliş sinyali gösteren kişisel takip uygulaması. Petrol, kur, piyasa yönü, momentum, yolcu verileri, analist hedefleri ve gündemi tek bir skorda birleştirir. Üstte yarım daire bir sinyal kadranı, altında faktör çubukları, piyasa şeridi ve geçmiş grafik bulunur.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sakin ve net, gazete grafik masası gibi; abartı yok
+   IDEA: havalimanı kalkış tablosu ve biniş kartı: her hisse bir "uçuş", sinyal kalkış durumunu gösterir
+   PICTURE: büyük yarım daire sinyal kadranı, ibre 0-100
+   COLOUR and TYPE: pist grisi zemin, beyaz kartlar, yeşil/kırmızı sinyal, Pegasus sarısı ve THY kırmızısı vurgu; Barlow Condensed başlık, Barlow gövde
+   LAYOUT: tek sütun telefon öncelikli; seçici, kadran, faktörler, piyasa, geçmiş, gündem, kaynaklar */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#0e1215);--card:light-dark(#ffffff,#171d21);--ink:light-dark(#11181d,#e9eef1);--mute:light-dark(#56636c,#94a2ab);--line:light-dark(#d9e0e4,#283035);--up:light-dark(#08864a,#3fd08a);--dn:light-dark(#c42525,#ff6e6e);--flat:light-dark(#8a969e,#6f7c84);--pg:#ffc20e;--th:#c8102e;--acc:var(--pg)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:.01em}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px) 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 20px;margin-top:14px}
+.mute{color:var(--mute)}.up{color:var(--up)}.dn{color:var(--dn)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px 0 4px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px}
+header h1{margin:0;font-size:clamp(32px,7vw,44px);text-wrap:balance}
+#upd{font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.tabs button{font:600 17px/1 Barlow,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.tabs button .dot{width:12px;height:12px;border-radius:50%}
+.tabs button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 -4px 0 var(--acc)}
+.tabs button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<div class="wrap">
+<header><h1>Havayolu radarı</h1><span id="upd" class="mute">Veri yükleniyor…</span></header>
+<div class="tabs" role="group" aria-label="Hisse seç">
+<button id="t-PGSUS" data-k="PGSUS" aria-pressed="true"><span class="dot" style="background:var(--pg)"></span>Pegasus · PGSUS</button>
+<button id="t-THYAO" data-k="THYAO" aria-pressed="false"><span class="dot" style="background:var(--th)"></span>THY · THYAO</button>
+</div>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{font:600 16px/1 Barlow,sans-serif;min-height:46px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#msg{font-size:14px;flex-basis:100%}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--up) 15%,transparent);color:var(--up)}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+</style>
+<div class="ctl">
+<button class="btn" id="bLive">Güncelle</button>
+<button class="btn alt" id="bFull">Claude ile tam güncelle</button>
+<span id="liveTag" class="live" hidden>Canlı</span>
+<span id="msg" class="mute"></span>
+</div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px 20px;align-items:center}
+@media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}}
+.px{font-size:clamp(38px,9vw,52px);margin:2px 0 0;white-space:nowrap}
+.px small{font-size:.45em;font-family:Barlow,sans-serif;font-weight:600;margin-left:8px}
+.gauge{width:100%;max-width:360px;justify-self:center;display:block}
+.sig{font-size:clamp(44px,11vw,64px);line-height:1}
+.lab{font-weight:600;font-size:18px;margin-top:4px}
+.why{margin:12px 0 0;font-size:15px}
+.status{padding:28px 6px;text-align:center}
+</style>
+<section class="card" id="heroCard">
+<div id="status" class="status mute">Veri yükleniyor…</div>
+<div class="hero" id="hero" hidden>
+<div>
+<div class="mute" id="hName">—</div>
+<div class="px cond" id="hPx">—</div>
+<div class="mute" style="font-size:14px">Kısa vadeli yükseliş sinyali</div>
+<div class="sig cond" id="hSig">—</div>
+<div class="lab" id="hLab">—</div>
+</div>
+<svg class="gauge" id="gauge" viewBox="0 0 320 190" role="img" aria-label="Sinyal kadranı"></svg>
+</div>
+<p class="why" id="hWhy" hidden></p>
+</section>
+
+<style>
+.fac h2,.sec h2{margin:0 0 4px;font-size:26px}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.frow:first-of-type{border-top:0}
+.fname{font-weight:600}.fw{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.bar{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:var(--line);margin:6px 0 4px}
+.bar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--mute);opacity:.6}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.fval{grid-column:1/-1;font-size:14px}
+.fnote{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.na .bar{opacity:.4}
+</style>
+<section class="card fac"><h2>Faktörler</h2><div class="mute" style="font-size:14px">Çubuk sağa uzarsa olumlu, sola uzarsa olumsuz. Sağdaki sayı ağırlık.</div><div id="facs"></div></section>
+
+<style>
+.mk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.mk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mk div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.mk b{display:block;font:700 24px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.mk span{font-size:13px;white-space:nowrap}
+</style>
+<section class="card sec"><h2>Piyasa</h2><div class="mk" id="mk"></div></section>
+
+<style>
+.fig{position:relative;height:220px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<section class="card sec"><h2>Sinyal geçmişi</h2><div class="mute" style="font-size:14px" id="histNote"></div><div class="fig"><svg id="hist" role="img" aria-label="Sinyal geçmişi grafiği"></svg></div></section>
+
+<style>
+.news p{margin:6px 0 0}
+.src{margin:8px 0 0;padding-left:18px;font-size:14px}.src a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px;overflow-wrap:anywhere}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}td.n{text-align:right;white-space:nowrap}
+.warn{font-size:14px;margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff6d6,#2a2410);border:1px solid light-dark(#f0d36b,#5a4a14)}
+</style>
+<section class="card sec news"><h2>Gündem</h2><p id="nStock"></p><p class="mute" id="nGen"></p><ul class="src" id="srcs"></ul>
+<details><summary>Skor nasıl hesaplanıyor?</summary>
+<table><thead><tr><th>Faktör</th><th>Nasıl puanlanır</th><th>Ağırlık</th></tr></thead><tbody id="mtab"></tbody></table>
+<p class="mute" style="font-size:14px">Her faktör −1 (çok olumsuz) ile +1 (çok olumlu) arasında puanlanır. Ağırlıklı ortalama 0–100 ölçeğine çevrilir: 50 nötr, 50'nin üstü yükseliş yönünde, altı düşüş yönünde. Verisi olmayan faktör hesaba katılmaz.</p>
+</details>
+<div class="warn">Bu skor bir <b>istatistiksel olasılık değildir</b> ve yatırım tavsiyesi değildir. Sadece bilinen faktörlerin o an hangi yöne baktığını özetler. Beklenmedik haberler fiyatı her an tersine çevirebilir.</div>
+</section>
+<p class="mute" style="font-size:13px;text-align:center;margin-top:18px">Fiyatlar Yahoo Finance'ten canlı gelir (BIST verisi 15 dk gecikmeli olabilir) ve uygulama açıkken her dakika yenilenir. Haber, hedef fiyat ve yolcu verilerini Claude hafta içi 10:41 ve 20:41'de günceller. "Claude ile tam güncelle" Claude sayfasını açar; oradaki Güncelle butonu tüm verileri yeniler.</p>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>typeof v==='number'&&isFinite(v);
+const cl=x=>Math.max(-1,Math.min(1,x));
+const fmt=(v,d=2)=>num(v)?v.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const pct=v=>num(v)?(v>0?'+':'')+fmt(v,2)+'%':'—';
+const cls=v=>num(v)?(v>0?'up':v<0?'dn':''):'';
+const NAMES={PGSUS:'Pegasus Hava Taşımacılığı',THYAO:'Türk Hava Yolları'};
+const W={oil:25,fx:10,mkt:10,mom:15,trf:15,anl:10,news:15};
+const META=[
+['oil','Petrol (Brent)','Günlük ve haftalık değişim. Petrol düşerse olumlu (yakıt en büyük gider).'],
+['fx','Kur (Euro/TL)','TL kademeli değer kaybediyorsa hafif olumlu; ani sıçrama ya da TL değerlenmesi olumsuz.'],
+['mkt','Borsa geneli (BIST 100)','Endeks yükseliyorsa olumlu.'],
+['mom','Hisse momentumu','Günlük/haftalık değişim ve fiyatın son 1 aylık aralıktaki yeri.'],
+['trf','Yolcu verileri','Son aylık yolcu artışı ve doluluk oranı değişimi.'],
+['anl','Analist hedefleri','Ortalama hedef fiyata uzaklık. Hedefler genelde iyimser olduğu için %25 nötr kabul edilir.'],
+['news','Gündem','Güncellemede okunan haberlerin genel yönü (−2…+2).']];
+let docs=[],cur='PGSUS',live=null;
+try{cur=localStorage.getItem('hr-cur')||'PGSUS'}catch(e){}
+if(!NAMES[cur])cur='PGSUS';
+
+function avg(parts){const p=parts.filter(x=>num(x[1]));if(!p.length)return null;const tw=p.reduce((a,x)=>a+x[0],0);return p.reduce((a,x)=>a+x[0]*x[1],0)/tw}
+
+function factors(d,k){
+const m=d.market||{},s=(d.stocks||{})[k]||{},b=m.brent||{},e=m.eurtry||{},x=m.bist100||{},t=s.traffic||{},nw=s.news||{};
+const f={};
+const ox=avg([[.4,b.d1],[.6,b.w1]]);
+f.oil={s:ox==null?null:cl(-ox/6),v:num(b.price)?`${fmt(b.price)} $ · gün ${pct(b.d1)} · hafta ${pct(b.w1)}`:'veri yok'};
+let fx=null;if(num(e.w1)){fx=e.w1<-0.5?-0.3:e.w1<=1.5?0.3:e.w1<=3?0:-0.6}
+f.fx={s:fx,v:num(e.price)?`${fmt(e.price,3)} TL · hafta ${pct(e.w1)}`:'veri yok'};
+const mx=avg([[.5,x.d1],[.5,x.w1]]);
+f.mkt={s:mx==null?null:cl(mx/3),v:num(x.price)?`${fmt(x.price,0)} · gün ${pct(x.d1)} · hafta ${pct(x.w1)}`:'veri yok'};
+let pos=null;if(num(s.price)&&num(s.m_low)&&num(s.m_high)&&s.m_high>s.m_low)pos=Math.max(0,Math.min(1,(s.price-s.m_low)/(s.m_high-s.m_low)));
+const mo=avg([[1,num(s.d1)?cl(s.d1/8):null],[1,num(s.w1)?cl(s.w1/10):null],[1,pos==null?null:(pos-.5)*2]]);
+f.mom={s:mo,v:`gün ${pct(s.d1)} · hafta ${pct(s.w1)}`+(pos==null?'':` · aylık aralığın %${Math.round(pos*100)} noktasında`)};
+const tr=avg([[.6,num(t.pax_yoy)?cl(t.pax_yoy/10):null],[.4,num(t.lf_chg)?cl(t.lf_chg/3):null]]);
+f.trf={s:tr,v:(t.period?esc(t.period)+': ':'')+`yolcu ${pct(t.pax_yoy)} · doluluk ${num(t.lf_chg)?(t.lf_chg>0?'+':'')+fmt(t.lf_chg,1)+' puan':'—'}`,note:t.note};
+let up=null;if(num(s.target_avg)&&num(s.price))up=(s.target_avg/s.price-1)*100;
+f.anl={s:up==null?null:cl((up-25)/40),v:up==null?'veri yok':`ortalama hedef ${fmt(s.target_avg)} TL (${num(s.target_n)?s.target_n+' kurum':'—'}) · uzaklık ${pct(up)}`};
+f.news={s:num(nw.score)?cl(nw.score/2):null,v:num(nw.score)?`puan ${nw.score>0?'+':''}${fmt(nw.score,1)} / 2`:'veri yok'};
+let sw=0,tw=0;for(const k2 in W){if(f[k2].s!=null){sw+=W[k2]*f[k2].s;tw+=W[k2]}}
+const total=tw?sw/tw:null;
+return{f,total,signal:total==null?null:Math.round(50+50*total)};
+}
+function label(sg){if(sg==null)return['Veri yok','flat'];if(sg>=65)return['Güçlü yükseliş sinyali','up'];if(sg>=55)return['Yükseliş yönünde','up'];if(sg>45)return['Nötr','flat'];if(sg>35)return['Düşüş yönünde','dn'];return['Güçlü düşüş baskısı','dn']}
+function col(c){return c==='up'?'var(--up)':c==='dn'?'var(--dn)':'var(--flat)'}
+
+function drawGauge(sg){
+const g=$('#gauge'),cx=160,cy=160,r=130;
+const pt=(v,rr)=>{const a=Math.PI*(1-v/100);return[cx+rr*Math.cos(a),cy-rr*Math.sin(a)]};
+const arc=(a,b,c)=>{const[p1x,p1y]=pt(a,r),[p2x,p2y]=pt(b,r);return`<path d="M${p1x.toFixed(1)} ${p1y.toFixed(1)} A${r} ${r} 0 0 1 ${p2x.toFixed(1)} ${p2y.toFixed(1)}" stroke="${c}" stroke-width="22" fill="none"/>`};
+let h=arc(0,34.5,'var(--dn)')+arc(35.5,44.5,'color-mix(in srgb,var(--dn) 45%,var(--line))')+arc(45.5,54.5,'var(--line)')+arc(55.5,64.5,'color-mix(in srgb,var(--up) 45%,var(--line))')+arc(65.5,100,'var(--up)');
+for(const v of[0,50,100]){const[a,b]=pt(v,r+20);h+=`<text x="${a.toFixed(1)}" y="${(b+(v===50?0:14)).toFixed(1)}" text-anchor="middle" font-size="13" fill="var(--mute)" font-family="Barlow">${v}</text>`}
+if(sg!=null){const[nx,ny]=pt(sg,r-30);h+=`<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>`}
+h+=`<circle cx="${cx}" cy="${cy}" r="11" fill="var(--ink)"/><circle cx="${cx}" cy="${cy}" r="4" fill="var(--acc)"/>`;
+g.innerHTML=h;
+}
+
+function drawHist(){
+const s=$('#hist'),W2=s.clientWidth,H=s.clientHeight;if(!W2||!H)return;
+const pts=docs.map(d=>({ts:d.ts,sg:factors(d,cur).signal})).filter(p=>p.sg!=null);
+$('#histNote').textContent=pts.length<2?'Geçmiş, otomatik güncellemeler geldikçe oluşacak.':`Son ${pts.length} güncelleme. 50 çizgisi nötr.`;
+const L=34,R=12,T=10,B=26,iw=W2-L-R,ih=H-T-B;
+const y=v=>T+ih*(1-v/100),x=i=>L+(pts.length<2?iw/2:iw*i/(pts.length-1));
+let h='';for(const v of[0,50,100])h+=`<line x1="${L}" x2="${W2-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v===50?'stroke-dasharray="4 4" stroke-width="1.5"':''}/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+if(pts.length>1)h+=`<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" points="${pts.map((p,i)=>x(i).toFixed(1)+','+y(p.sg).toFixed(1)).join(' ')}"/>`;
+pts.forEach((p,i)=>{h+=`<circle cx="${x(i).toFixed(1)}" cy="${y(p.sg).toFixed(1)}" r="4.5" fill="var(--card)" stroke="var(--acc)" stroke-width="2.5"/>`});
+const lab=i=>{const d=new Date(pts[i].ts);return isNaN(d)?'':d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})};
+if(pts.length){h+=`<text x="${x(0)}" y="${H-6}" text-anchor="${pts.length<2?'middle':'start'}" font-size="12" fill="var(--mute)">${esc(lab(0))}</text>`;if(pts.length>1&&W2>380)h+=`<text x="${x(pts.length-1)}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(lab(pts.length-1))}</text>`}
+s.innerHTML=h;
+}
+const ro=new ResizeObserver(drawHist);ro.observe($('#hist'));
+
+function render(){
+document.documentElement.style.setProperty('--acc',cur==='PGSUS'?'var(--pg)':'var(--th)');
+for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.dataset.k===cur));
+if(!docs.length&&!live){$('#hero').hidden=true;$('#hWhy').hidden=true;$('#status').hidden=false;return}
+const d=effective(),s=(d.stocks||{})[cur]||{},R=factors(d,cur),[lb,c]=label(R.signal);
+const lastDoc=docs.length?docs[docs.length-1]:null;
+$('#upd').textContent=(live?'Fiyatlar canlı: '+new Date(live.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' · ':'')+'Haber/hedef: '+(lastDoc?(lastDoc.label||lastDoc.ts):'henüz yok');
+$('#status').hidden=true;$('#hero').hidden=false;$('#hWhy').hidden=false;
+$('#hName').textContent=(s.name||NAMES[cur])+' · '+cur;
+$('#hPx').innerHTML=`${esc(fmt(s.price))} ₺<small class="${cls(s.d1)}">${esc(pct(s.d1))}</small>`;
+$('#hSig').textContent=R.signal==null?'—':'%'+R.signal;$('#hSig').style.color=col(c);
+$('#hLab').textContent=lb;drawGauge(R.signal);
+const ranked=META.map(([k,n])=>({n,c:R.f[k].s==null?null:R.f[k].s*W[k]})).filter(o=>o.c!=null).sort((a,b)=>b.c-a.c);
+const pos=ranked.filter(o=>o.c>0.5).slice(0,2).map(o=>o.n),neg=ranked.filter(o=>o.c<-0.5).slice(-2).map(o=>o.n);
+$('#hWhy').textContent=(pos.length?'Destekleyen: '+pos.join(', ')+'. ':'')+(neg.length?'Baskılayan: '+neg.join(', ')+'.':'Belirgin olumsuz faktör yok.');
+$('#facs').innerHTML=META.map(([k,n,why])=>{const o=R.f[k],v=o.s;const w=v==null?0:Math.abs(v)*50;const st=v==null?'':v>=0?`left:50%;width:${w}%;background:var(--up)`:`left:${50-w}%;width:${w}%;background:var(--dn)`;
+return`<div class="frow${v==null?' na':''}"><span class="fname">${esc(n)}</span><span class="fw">ağırlık ${W[k]}</span><div class="bar"><i style="${st}"></i></div><span class="fval">${o.v}${v==null?'':` · <b class="${cls(v)}">${v>0?'+':''}${fmt(v,2)}</b>`}</span>${o.note?`<span class="fnote">${esc(o.note)}</span>`:''}</div>`}).join('');
+const m=d.market||{};
+const box=(t,o,dg,unit)=>`<div><span class="mute">${t}</span><b>${esc(fmt(o&&o.price,dg))}${unit}</b><span class="${cls(o&&o.d1)}">gün ${esc(pct(o&&o.d1))}</span> · <span class="${cls(o&&o.w1)}">hft ${esc(pct(o&&o.w1))}</span></div>`;
+$('#mk').innerHTML=box('Brent',m.brent,2,' $')+box('Euro/TL',m.eurtry,3,'')+box('Dolar/TL',m.usdtry,3,'')+box('BIST 100',m.bist100,0,'');
+$('#nStock').textContent=(s.news&&s.news.text)||'Bu hisse için gündem notu yok.';
+$('#nGen').textContent=d.notes||'';
+$('#srcs').innerHTML=(d.sources||[]).filter(x=>x&&typeof x.u==='string'&&x.u.startsWith('https://')).map(x=>`<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t||x.u)}</a></li>`).join('');
+drawHist();
+}
+$('#mtab').innerHTML=META.map(([k,n,why])=>`<tr><td>${esc(n)}</td><td>${esc(why)}</td><td class="n">${W[k]}</td></tr>`).join('');
+for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('click',()=>{cur=b.dataset.k;try{localStorage.setItem('hr-cur',cur)}catch(e){}render()});
+render();
+
+const SYMS={brent:'BZ=F',eurtry:'EURTRY=X',usdtry:'USDTRY=X',bist100:'XU100.IS',PGSUS:'PGSUS.IS',THYAO:'THYAO.IS'};
+const ARTIFACT='https://claude.ai/artifact/3NBCs1ed7qJPqB4dnnKFwJ';
+let busy=false;
+const msg=t=>{$('#msg').textContent=t||''};
+const status=t=>{$('#status').textContent=t;$('#status').hidden=false};
+const pick=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>num(v)));
+const pending={};let seq=0;
+window.__nativeDone=(id,body,err)=>{const p=pending[id];if(!p)return;delete pending[id];err?p.rej(new Error(err)):p.res(body)};
+function nget(url){return new Promise((res,rej)=>{if(!window.Native){rej(new Error('uygulama köprüsü yok'));return}const id='r'+(++seq);pending[id]={res,rej};setTimeout(()=>{if(pending[id]){delete pending[id];rej(new Error('zaman aşımı'))}},25000);window.Native.get(url,id)})}
+function effective(){
+const base=docs.length?JSON.parse(JSON.stringify(docs[docs.length-1])):{market:{},stocks:{}};
+if(!live)return base;
+base.market=base.market||{};base.stocks=base.stocks||{};
+for(const k of['brent','eurtry','usdtry','bist100'])if(live[k])base.market[k]=Object.assign({},base.market[k]||{},pick(live[k]));
+for(const k of['PGSUS','THYAO'])if(live[k])base.stocks[k]=Object.assign({name:NAMES[k]},base.stocks[k]||{},pick(live[k]));
+return base;
+}
+function parseY(j){
+const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r)throw new Error('boş yanıt');
+const m=r.meta||{},q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{},ts=r.timestamp||[],off=m.gmtoffset||0;
+const day=t=>new Date((t+off)*1000).toISOString().slice(0,10);
+const price=m.regularMarketPrice;if(!num(price))throw new Error('fiyat yok');
+const today=day(m.regularMarketTime||ts[ts.length-1]||0);
+const bars=ts.map((t,i)=>({d:day(t),c:(q.close||[])[i],h:(q.high||[])[i],l:(q.low||[])[i]})).filter(b=>num(b.c));
+const past=bars.filter(b=>b.d<today);
+const prev=past.length?past[past.length-1].c:m.chartPreviousClose,wk=past.length>=5?past[past.length-5].c:null;
+const o={price};if(num(prev)&&prev)o.d1=(price/prev-1)*100;if(num(wk)&&wk)o.w1=(price/wk-1)*100;
+o.m_high=Math.max(price,...bars.map(b=>b.h).filter(num));o.m_low=Math.min(price,...bars.map(b=>b.l).filter(num));
+return o;
+}
+async function loadData(){
+const base=(window.RADAR_DATA_BASE||'');if(!base||base.includes('__REPO__'))return 'veri adresi ayarlı değil';
+try{
+const hist=JSON.parse(await nget(base+'history.json?t='+Date.now()));
+const list=(Array.isArray(hist)?hist:[]).filter(x=>x&&x.ts&&x.stocks).sort((a,b)=>a.ts<b.ts?-1:a.ts>b.ts?1:0);
+if(list.length){docs=list;try{localStorage.setItem('hr-docs',JSON.stringify(list.slice(-60)))}catch(e){}}
+return null}
+catch(e){return 'Claude verileri alınamadı ('+e.message+')'}
+}
+async function loadLive(){
+const out={},errs=[];
+await Promise.all(Object.entries(SYMS).map(async([k,sy])=>{try{out[k]=parseY(JSON.parse(await nget(`https://query1.finance.yahoo.com/v8/finance/chart/${sy}?range=1mo&interval=1d`)))}catch(e){errs.push(k)}}));
+if(Object.keys(out).length){live=Object.assign({},out,{at:Date.now()});$('#liveTag').hidden=false}
+return errs.length===6?'canlı fiyatlar alınamadı (internet ya da Yahoo erişimi)':errs.length?'alınamayan: '+errs.join(', '):null;
+}
+async function refresh(){
+if(busy)return;busy=true;const b=$('#bLive');b.disabled=true;b.innerHTML='<span class="spin"></span>Güncelleniyor';
+const [e1,e2]=await Promise.all([loadLive(),loadData()]);
+busy=false;b.disabled=false;b.textContent='Güncelle';
+const errs=[e1,e2].filter(Boolean);msg(errs.length?errs.join(' · ')+'. Son kayıtlı veriler gösteriliyor.':'');
+if(!docs.length&&!live)status('Veri alınamadı. İnternet bağlantınızı kontrol edip Güncelle\'ye basın.');
+render();
+}
+try{const c=JSON.parse(localStorage.getItem('hr-docs')||'[]');if(Array.isArray(c)&&c.length){docs=c;render()}}catch(e){}
+$('#bLive').onclick=refresh;
+$('#bFull').onclick=()=>{try{window.Native.open(ARTIFACT)}catch(e){location.href=ARTIFACT}};
+window.onAppResume=()=>{if(!live||Date.now()-live.at>60000)refresh()};
+setInterval(()=>{if(document.visibilityState==='visible')refresh()},60000);
+refresh();
+
+}
+</script>
+</body>
+</html>

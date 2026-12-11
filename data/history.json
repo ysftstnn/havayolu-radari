@@ -1,0 +1,83 @@
+[
+ {
+  "ts": "2026-12-11T14:35:00+03:00",
+  "label": "11 Aralık 2026, 14:35 (gün içi)",
+  "market": {
+   "brent": {
+    "price": 85.06,
+    "d1": -5.68,
+    "w1": -6
+   },
+   "eurtry": {
+    "price": 55.47,
+    "w1": 0.5
+   },
+   "usdtry": {
+    "price": 51.21,
+    "w1": 0.42
+   },
+   "bist100": {
+    "price": 10796,
+    "d1": -0.39,
+    "w1": null
+   }
+  },
+  "stocks": {
+   "PGSUS": {
+    "name": "Pegasus Hava Taşımacılığı",
+    "price": 159.1,
+    "d1": 6.49,
+    "w1": null,
+    "m_low": 141.5,
+    "m_high": 165.2,
+    "target_avg": 244.13,
+    "target_n": 10,
+    "traffic": {
+     "period": "Kasım 2026",
+     "pax_yoy": 6.3,
+     "lf_chg": -0.5,
+     "note": "Doluluk değişimi iç hatlar için (%93,7). İç hat yolcusu %20 arttı, dış hat %2 azaldı."
+    },
+    "news": {
+     "score": 1,
+     "text": "Petrol Ağustos'tan bu yana en düşük seviyeye indi; İsrail'de hükümet değişimi ve ABD Kongresi'nin İran kararıyla jeopolitik risk primi azaldı. Kasım yolcusu yıllık %6,3 arttı, İş Yatırım hisseyi teknik bültende öne çıkardı. Riskler: Smartwings entegrasyonu, Hürmüz'de taşımacılığın henüz normale dönmemesi, aracı kurumların hedef fiyatları aşağı çekmesi."
+    }
+   },
+   "THYAO": {
+    "name": "Türk Hava Yolları",
+    "price": 330.5,
+    "d1": 5.25,
+    "w1": null,
+    "m_low": null,
+    "m_high": null,
+    "target_avg": 436.11,
+    "target_n": 7,
+    "traffic": {
+     "period": "Kasım 2026",
+     "pax_yoy": -3.1,
+     "lf_chg": 1.3,
+     "note": "İç hat yolcusu %8,3, dış hat %0,5 azaldı; kapasite Orta Doğu'dan Uzak Doğu'ya kaydırılıyor."
+    },
+    "news": {
+     "score": 1,
+     "text": "Petroldeki sert düşüş yakıt maliyetini azaltıyor; ulaştırma endeksi gün içinde %5'e yakın yükseldi. Kasımda yolcu sayısı %3,1 düştü ama doluluk 1,3 puan arttı. Hedef ortalaması 3. çeyrek sonrası 7 kurumun (Deniz, İş, Ziraat, Ak, Garanti BBVA, İnfo, QNB) hedeflerinden derlendi."
+    }
+   }
+  },
+  "notes": "Petrol günlük %5'ten fazla düşerek 85 doların altına indi; havacılık hisseleri BIST 100'ün eksi seyrine rağmen pozitif ayrıştı. Veriler gün içi (14:30 civarı) değerlerdir.",
+  "sources": [
+   {
+    "t": "Borsamatik: THY ve Pegasus hisselerindeki yükselişin sebebi ne?",
+    "u": "https://www.borsamatik.com.tr/thy-ve-pegasus-hisselerindeki-yukselisin-sebebi-ne-haber-182212"
+   },
+   {
+    "t": "Borsamatik: Pegasus hedef fiyatları (3Ç26 sonrası)",
+    "u": "https://www.borsamatik.com.tr/pegasus-pgsus-hissesinde-bilanco-sonrasi-hedef-fiyatlar-belli-oldu-haber-181769"
+   },
+   {
+    "t": "QNB Invest: THY Kasım 2026 trafik verileri",
+    "u": "https://www.qnbinvest.com.tr/investodak/qnbarastirma/turk-hava-yollari-thyao-kasim-2026-trafik-verileri"
+   }
+  ]
+ }
+]
