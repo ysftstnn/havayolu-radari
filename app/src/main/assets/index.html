@@ -57,7 +57,6 @@ header h1{margin:0;font-size:clamp(32px,7vw,44px);text-wrap:balance}
 </style>
 <div class="ctl">
 <button class="btn" id="bLive">Güncelle</button>
-<button class="btn alt" id="bFull">Claude ile tam güncelle</button>
 <span id="liveTag" class="live" hidden>Canlı</span>
 <span id="msg" class="mute"></span>
 </div>
@@ -131,7 +130,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 </details>
 <div class="warn">Bu skor bir <b>istatistiksel olasılık değildir</b> ve yatırım tavsiyesi değildir. Sadece bilinen faktörlerin o an hangi yöne baktığını özetler. Beklenmedik haberler fiyatı her an tersine çevirebilir.</div>
 </section>
-<p class="mute" style="font-size:13px;text-align:center;margin-top:18px">Fiyatlar Yahoo Finance'ten canlı gelir (BIST verisi 15 dk gecikmeli olabilir) ve uygulama açıkken her dakika yenilenir. Haber, hedef fiyat ve yolcu verilerini Claude hafta içi 10:41 ve 20:41'de günceller. "Claude ile tam güncelle" Claude sayfasını açar; oradaki Güncelle butonu tüm verileri yeniler.</p>
+<p class="mute" style="font-size:13px;text-align:center;margin-top:18px">Güncelle her şeyi uygulamanın kendisi çeker: fiyatlar ve analist hedefleri Yahoo Finance'ten (BIST 15 dk gecikmeli olabilir), haberler Google Haberler'den. Haber puanı başlıklardaki kelimelere göre otomatik hesaplanır. Yolcu verileri aylık açıklandığı için son bilinen değer kullanılır. Uygulama açıkken fiyatlar her dakika, haberler 15 dakikada bir kendiliğinden yenilenir.</p>
 </div>
 
 <script>
@@ -214,8 +213,8 @@ document.documentElement.style.setProperty('--acc',cur==='PGSUS'?'var(--pg)':'va
 for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.dataset.k===cur));
 if(!docs.length&&!live){$('#hero').hidden=true;$('#hWhy').hidden=true;$('#status').hidden=false;return}
 const d=effective(),s=(d.stocks||{})[cur]||{},R=factors(d,cur),[lb,c]=label(R.signal);
-const lastDoc=docs.length?docs[docs.length-1]:null;
-$('#upd').textContent=(live?'Fiyatlar canlı: '+new Date(live.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' · ':'')+'Haber/hedef: '+(lastDoc?(lastDoc.label||lastDoc.ts):'henüz yok');
+const tm=t=>new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+$('#upd').textContent=live?'Son güncelleme: '+tm(live.at)+(typeof extra!=='undefined'&&extra&&extra.at?' · haberler '+tm(extra.at):''):'Veri yükleniyor…';
 $('#status').hidden=true;$('#hero').hidden=false;$('#hWhy').hidden=false;
 $('#hName').textContent=(s.name||NAMES[cur])+' · '+cur;
 $('#hPx').innerHTML=`${esc(fmt(s.price))} ₺<small class="${cls(s.d1)}">${esc(pct(s.d1))}</small>`;
@@ -231,7 +230,7 @@ const box=(t,o,dg,unit)=>`<div><span class="mute">${t}</span><b>${esc(fmt(o&&o.p
 $('#mk').innerHTML=box('Brent',m.brent,2,' $')+box('Euro/TL',m.eurtry,3,'')+box('Dolar/TL',m.usdtry,3,'')+box('BIST 100',m.bist100,0,'');
 $('#nStock').textContent=(s.news&&s.news.text)||'Bu hisse için gündem notu yok.';
 $('#nGen').textContent=d.notes||'';
-$('#srcs').innerHTML=(d.sources||[]).filter(x=>x&&typeof x.u==='string'&&x.u.startsWith('https://')).map(x=>`<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t||x.u)}</a></li>`).join('');
+$('#srcs').innerHTML=((s.news&&s.news.items)||d.sources||[]).filter(x=>x&&typeof x.u==='string'&&x.u.startsWith('https://')).map(x=>`<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t||x.u)}</a></li>`).join('');
 drawHist();
 }
 $('#mtab').innerHTML=META.map(([k,n,why])=>`<tr><td>${esc(n)}</td><td>${esc(why)}</td><td class="n">${W[k]}</td></tr>`).join('');
@@ -239,20 +238,25 @@ for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('cli
 render();
 
 const SYMS={brent:'BZ=F',eurtry:'EURTRY=X',usdtry:'USDTRY=X',bist100:'XU100.IS',PGSUS:'PGSUS.IS',THYAO:'THYAO.IS'};
-const ARTIFACT='https://claude.ai/artifact/3NBCs1ed7qJPqB4dnnKFwJ';
-let busy=false;
+const NEWSQ={PGSUS:'Pegasus PGSUS hisse',THYAO:'THY THYAO hisse'};
+var busy=false,extra=null;
 const msg=t=>{$('#msg').textContent=t||''};
 const status=t=>{$('#status').textContent=t;$('#status').hidden=false};
 const pick=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>num(v)));
 const pending={};let seq=0;
 window.__nativeDone=(id,body,err)=>{const p=pending[id];if(!p)return;delete pending[id];err?p.rej(new Error(err)):p.res(body)};
-function nget(url){return new Promise((res,rej)=>{if(!window.Native){rej(new Error('uygulama köprüsü yok'));return}const id='r'+(++seq);pending[id]={res,rej};setTimeout(()=>{if(pending[id]){delete pending[id];rej(new Error('zaman aşımı'))}},25000);window.Native.get(url,id)})}
+function call(fn,arg){return new Promise((res,rej)=>{if(!window.Native){rej(new Error('uygulama köprüsü yok'));return}const id='r'+(++seq);pending[id]={res,rej};setTimeout(()=>{if(pending[id]){delete pending[id];rej(new Error('zaman aşımı'))}},25000);arg===undefined?window.Native[fn](id):window.Native[fn](arg,id)})}
+const nget=u=>call('get',u);
+try{extra=JSON.parse(localStorage.getItem('hr-extra')||'null')}catch(e){}
 function effective(){
 const base=docs.length?JSON.parse(JSON.stringify(docs[docs.length-1])):{market:{},stocks:{}};
-if(!live)return base;
 base.market=base.market||{};base.stocks=base.stocks||{};
+if(live){
 for(const k of['brent','eurtry','usdtry','bist100'])if(live[k])base.market[k]=Object.assign({},base.market[k]||{},pick(live[k]));
-for(const k of['PGSUS','THYAO'])if(live[k])base.stocks[k]=Object.assign({name:NAMES[k]},base.stocks[k]||{},pick(live[k]));
+for(const k of['PGSUS','THYAO'])if(live[k])base.stocks[k]=Object.assign({name:NAMES[k]},base.stocks[k]||{},pick(live[k]));}
+if(extra){for(const k of['PGSUS','THYAO']){const e=extra[k]||{},s=base.stocks[k]=base.stocks[k]||{name:NAMES[k]};
+if(num(e.target_avg)){s.target_avg=e.target_avg;s.target_n=e.target_n}
+if(e.news&&e.news.n>0)s.news=e.news}}
 return base;
 }
 function parseY(j){
@@ -268,35 +272,69 @@ const o={price};if(num(prev)&&prev)o.d1=(price/prev-1)*100;if(num(wk)&&wk)o.w1=(
 o.m_high=Math.max(price,...bars.map(b=>b.h).filter(num));o.m_low=Math.min(price,...bars.map(b=>b.l).filter(num));
 return o;
 }
-async function loadData(){
-const base=(window.RADAR_DATA_BASE||'');if(!base||base.includes('__REPO__'))return 'veri adresi ayarlı değil';
-try{
-const hist=JSON.parse(await nget(base+'history.json?t='+Date.now()));
-const list=(Array.isArray(hist)?hist:[]).filter(x=>x&&x.ts&&x.stocks).sort((a,b)=>a.ts<b.ts?-1:a.ts>b.ts?1:0);
-if(list.length){docs=list;try{localStorage.setItem('hr-docs',JSON.stringify(list.slice(-60)))}catch(e){}}
-return null}
-catch(e){return 'Claude verileri alınamadı ('+e.message+')'}
+/* Başlık puanlama: havayolu için petrol düşüşü olumlu, yükselişi olumsuz sayılır. */
+const POS=['yüksel','artış','arttı','artırd','rekor','güçlü','olumlu','beklentiyi aştı','beklentilerin üzerinde','kâr','al tavsiye','hedef fiyatını yükselt','prim','toparlan','ateşkes','barış','büyüme','sipariş','yeni hat','temettü'];
+const NEG=['düştü','düşüş','geriledi','geril','kayıp','kaybet','zarar','olumsuz','iptal','grev','kaza','ceza','savaş','saldırı','tırman','sat tavsiye','hedef fiyatını düşür','değer kaybı','sert satış','endişe','risk','yaptırım','kriz'];
+const lc=t=>t.toLocaleLowerCase('tr-TR');
+function scoreTitle(t){const s=lc(t);
+if(/petrol|brent|yakıt/.test(s)){if(/düş|geril|çakıl|kayıp/.test(s))return 1;if(/yüksel|art|fırla|tırman/.test(s))return -1}
+let p=0,n=0;for(const w of POS)if(s.includes(w))p++;for(const w of NEG)if(s.includes(w))n++;return p>n?1:n>p?-1:0}
+async function loadNews(k){
+const xml=await nget('https://news.google.com/rss/search?q='+encodeURIComponent(NEWSQ[k]+' when:3d')+'&hl=tr&gl=TR&ceid=TR:tr');
+const doc=new DOMParser().parseFromString(xml,'text/xml');
+const items=[...doc.querySelectorAll('item')].slice(0,20).map(it=>{const raw=(it.querySelector('title')||{}).textContent||'',src=(it.querySelector('source')||{}).textContent||'';
+return{t:raw.replace(new RegExp(' - '+src.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$'),''),u:(it.querySelector('link')||{}).textContent||'',src,d:Date.parse((it.querySelector('pubDate')||{}).textContent||'')}})
+.filter(x=>x.t&&(!x.d||Date.now()-x.d<4*864e5));
+let p=0,n=0;for(const x of items){const v=scoreTitle(x.t);x.v=v;if(v>0)p++;else if(v<0)n++}
+const score=items.length?Math.round(((p-n)/(p+n+2))*4)/2:0;
+return{score,n:items.length,text:items.length?`Son 3 günde ${items.length} haber başlığı tarandı: ${p} olumlu, ${n} olumsuz, ${items.length-p-n} nötr. Puan başlıklardaki kelimelere göre otomatik hesaplanır.`:'Son 3 günde haber bulunamadı.',items:items.slice(0,6).map(x=>({t:(x.v>0?'▲ ':x.v<0?'▼ ':'• ')+x.t+(x.src?' ('+x.src+')':''),u:x.u}))};
+}
+async function loadTargets(){
+await call('prime');
+const crumb=(await nget('https://query2.finance.yahoo.com/v1/test/getcrumb')).trim();
+if(!crumb||crumb.length>40||/[<{]/.test(crumb))throw new Error('oturum alınamadı');
+const out={};
+for(const k of['PGSUS','THYAO']){try{const j=JSON.parse(await nget(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${SYMS[k]}?modules=financialData&crumb=${encodeURIComponent(crumb)}`));
+const f=j.quoteSummary.result[0].financialData||{},t=f.targetMeanPrice&&f.targetMeanPrice.raw,n=f.numberOfAnalystOpinions&&f.numberOfAnalystOpinions.raw;
+if(num(t)&&t>0)out[k]={target_avg:t,target_n:num(n)?n:null}}catch(e){}}
+return out;
 }
 async function loadLive(){
 const out={},errs=[];
 await Promise.all(Object.entries(SYMS).map(async([k,sy])=>{try{out[k]=parseY(JSON.parse(await nget(`https://query1.finance.yahoo.com/v8/finance/chart/${sy}?range=1mo&interval=1d`)))}catch(e){errs.push(k)}}));
 if(Object.keys(out).length){live=Object.assign({},out,{at:Date.now()});$('#liveTag').hidden=false}
-return errs.length===6?'canlı fiyatlar alınamadı (internet ya da Yahoo erişimi)':errs.length?'alınamayan: '+errs.join(', '):null;
+return errs.length===6?'fiyatlar alınamadı':errs.length?'alınamayan fiyat: '+errs.join(', '):null;
 }
-async function refresh(){
+async function loadExtra(){
+const e={PGSUS:{},THYAO:{}},errs=[];
+const [tg,...nw]=await Promise.allSettled([loadTargets(),loadNews('PGSUS'),loadNews('THYAO')]);
+if(tg.status==='fulfilled'){for(const k in tg.value)Object.assign(e[k],tg.value[k]);if(!Object.keys(tg.value).length)errs.push('hedef fiyat yok')}else errs.push('hedef fiyatlar alınamadı');
+['PGSUS','THYAO'].forEach((k,i)=>{if(nw[i].status==='fulfilled')e[k].news=nw[i].value;else errs.push(k+' haberleri alınamadı')});
+e.at=Date.now();extra=Object.assign({},extra||{},{PGSUS:Object.assign({},(extra||{}).PGSUS,e.PGSUS),THYAO:Object.assign({},(extra||{}).THYAO,e.THYAO),at:e.at});
+try{localStorage.setItem('hr-extra',JSON.stringify(extra))}catch(x){}
+return errs.length?errs.join(', '):null;
+}
+async function loadBase(){
+const base=(window.RADAR_DATA_BASE||'');if(!base||base.includes('__REPO__'))return null;
+try{const hist=JSON.parse(await nget(base+'history.json?t='+Date.now()));
+const list=(Array.isArray(hist)?hist:[]).filter(x=>x&&x.ts&&x.stocks).sort((a,b)=>a.ts<b.ts?-1:a.ts>b.ts?1:0);
+if(list.length){docs=list;try{localStorage.setItem('hr-docs',JSON.stringify(list.slice(-60)))}catch(e){}}}catch(e){}
+return null;
+}
+async function refresh(full){
 if(busy)return;busy=true;const b=$('#bLive');b.disabled=true;b.innerHTML='<span class="spin"></span>Güncelleniyor';
-const [e1,e2]=await Promise.all([loadLive(),loadData()]);
+const jobs=[loadLive()];if(full){jobs.push(loadExtra(),loadBase())}
+const errs=(await Promise.all(jobs)).filter(Boolean);
 busy=false;b.disabled=false;b.textContent='Güncelle';
-const errs=[e1,e2].filter(Boolean);msg(errs.length?errs.join(' · ')+'. Son kayıtlı veriler gösteriliyor.':'');
+msg(errs.length?errs.join(' · ')+'. Eksik kalanlar için son bilinen değerler kullanılıyor.':'');
 if(!docs.length&&!live)status('Veri alınamadı. İnternet bağlantınızı kontrol edip Güncelle\'ye basın.');
 render();
 }
 try{const c=JSON.parse(localStorage.getItem('hr-docs')||'[]');if(Array.isArray(c)&&c.length){docs=c;render()}}catch(e){}
-$('#bLive').onclick=refresh;
-$('#bFull').onclick=()=>{try{window.Native.open(ARTIFACT)}catch(e){location.href=ARTIFACT}};
-window.onAppResume=()=>{if(!live||Date.now()-live.at>60000)refresh()};
-setInterval(()=>{if(document.visibilityState==='visible')refresh()},60000);
-refresh();
+$('#bLive').onclick=()=>refresh(true);
+window.onAppResume=()=>{if(!live||Date.now()-live.at>60000)refresh(!extra||Date.now()-extra.at>15*60e3)};
+setInterval(()=>{if(document.visibilityState==='visible')refresh(!extra||Date.now()-extra.at>15*60e3)},60000);
+refresh(true);
 
 }
 </script>

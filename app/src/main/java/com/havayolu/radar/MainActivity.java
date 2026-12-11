@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        java.net.CookieHandler.setDefault(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL));
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -65,7 +66,8 @@ public class MainActivity extends Activity {
     private static boolean allowed(String url) {
         return url.startsWith("https://query1.finance.yahoo.com/")
                 || url.startsWith("https://query2.finance.yahoo.com/")
-                || url.startsWith("https://raw.githubusercontent.com/");
+                || url.startsWith("https://raw.githubusercontent.com/")
+                || url.startsWith("https://news.google.com/rss/");
     }
 
     private static String fetch(String url) throws Exception {
@@ -102,6 +104,16 @@ public class MainActivity extends Activity {
                 final String js = "window.__nativeDone(" + JSONObject.quote(id) + ","
                         + (ok == null ? "null" : JSONObject.quote(ok)) + ","
                         + (err == null ? "null" : JSONObject.quote(err)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            });
+        }
+
+        /** Gets Yahoo's session cookie; the reply is ignored (it is often a 404). */
+        @JavascriptInterface
+        public void prime(final String id) {
+            pool.execute(() -> {
+                try { fetch("https://fc.yahoo.com/"); } catch (Exception ignored) { }
+                final String js = "window.__nativeDone(" + JSONObject.quote(id) + ",\"\",null)";
                 web.post(() -> web.evaluateJavascript(js, null));
             });
         }
